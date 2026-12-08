@@ -1,0 +1,34 @@
+# Rust build artifacts (keep Cargo.lock tracked for reproducible builds)
+/target/
+**/*.rs.bk
+*.pdb
+*.d
+*.rlib
+
+# Compiled binaries & test artifacts
+*.exe
+*.dll
+*.so
+*.dylib
+*.out
+*.class
+
+# Local CPH & Zed workspace state
+.cph/
+.zed/
+
+# Logs & environment files
+*.log
+.env
+
+# Editor & IDE files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,24 @@
+[package]
+name = "zed-cph"
+version = "1.2.0"
+edition = "2021"
+license = "MIT"
+description = "Open-source Competitive Programming Helper (CPH) for the Zed editor, integrated with Competitive Companion."
+keywords = ["competitive-programming", "zed", "competitive-companion", "cph", "tui"]
+categories = ["command-line-utilities", "development-tools"]
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+crossterm = "0.28"
+dirs = "5.0"
+ratatui = "0.28"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tokio = { version = "1.40", features = ["full"] }
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+tempfile = "3.13"
