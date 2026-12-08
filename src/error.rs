@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 use thiserror::Error;
 
-/// Top-level error type for `zed-cph`.
 #[derive(Debug, Error)]
 pub enum CphError {
     #[error("I/O error: {0}")]

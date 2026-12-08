@@ -5,29 +5,19 @@ use std::path::{Path, PathBuf};
 use crate::error::Result;
 use crate::models::{CompareMode, Language};
 
-/// Toolchain command configuration for a language.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LanguageToolchain {
-    /// Optional compile command template (e.g., `g++ -std=c++17 -O2 {src} -o {bin}`).
     pub compile: Option<String>,
-    /// Execution command template (e.g., `{bin}` or `python {src}`).
     pub run: String,
 }
 
-/// Global/workspace configuration for `zed-cph`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
-    /// Default programming language used when creating solutions.
     pub default_language: Option<Language>,
-    /// Ports to listen on for Competitive Companion HTTP POST requests.
     pub ports: Vec<u16>,
-    /// Default output comparison mode.
     pub compare_mode: CompareMode,
-    /// Editor command used to open generated solution files.
     pub editor_command: String,
-    /// Per-language toolchain commands.
     pub toolchains: HashMap<Language, LanguageToolchain>,
-    /// Optional custom starter templates per language.
     #[serde(default)]
     pub templates: HashMap<Language, String>,
 }
@@ -80,12 +70,10 @@ impl Default for Config {
 }
 
 impl Config {
-    /// Returns the default global config file path (`~/.config/zed-cph/config.toml` or OS equivalent).
     pub fn global_config_path() -> Option<PathBuf> {
         dirs::config_dir().map(|dir| dir.join("zed-cph").join("config.toml"))
     }
 
-    /// Loads config from `path` if it exists, otherwise returns `Config::default()`.
     pub fn load_or_default(path: &Path) -> Result<Self> {
         if path.exists() {
             let content = std::fs::read_to_string(path)?;
@@ -95,7 +83,6 @@ impl Config {
         }
     }
 
-    /// Saves config to `path`, creating parent directories as needed.
     pub fn save(&self, path: &Path) -> Result<()> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;

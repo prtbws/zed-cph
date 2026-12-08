@@ -9,29 +9,23 @@ use crate::error::{CphError, Result};
 use crate::models::{CompareMode, Language, Problem, TestCase, TestResult, TestStatus};
 use crate::storage;
 
-/// Outcome of the compilation step.
 #[derive(Debug, Clone)]
 pub enum CompileOutcome {
-    /// No compilation needed or compilation succeeded.
-    Ready {
-        /// Path to compiled binary (if applicable).
-        binary_path: Option<PathBuf>,
-    },
-    /// Compilation failed with compiler diagnostics.
+    Ready { binary_path: Option<PathBuf> },
     Failed { stderr: String },
 }
 
-/// Normalizes `\r\n` to `\n` for cross-platform output comparison.
 fn normalize_newlines(s: &str) -> String {
     s.replace("\r\n", "\n")
 }
 
-/// Normalizes output for whitespace-insensitive comparison:
-/// trims trailing spaces on each line and strips leading/trailing blank lines.
 fn normalize_whitespace_insensitive(s: &str) -> String {
     let normalized = normalize_newlines(s);
     let lines: Vec<&str> = normalized.lines().map(|line| line.trim_end()).collect();
-    let start = lines.iter().position(|l| !l.is_empty()).unwrap_or(lines.len());
+    let start = lines
+        .iter()
+        .position(|l| !l.is_empty())
+        .unwrap_or(lines.len());
     let end = lines
         .iter()
         .rposition(|l| !l.is_empty())
@@ -40,7 +34,6 @@ fn normalize_whitespace_insensitive(s: &str) -> String {
     lines[start..end].join("\n")
 }
 
-/// Compares actual program output against expected output using `mode`.
 pub fn compare_outputs(actual: &str, expected: &str, mode: CompareMode) -> bool {
     match mode {
         CompareMode::Exact => normalize_newlines(actual) == normalize_newlines(expected),
@@ -50,7 +43,6 @@ pub fn compare_outputs(actual: &str, expected: &str, mode: CompareMode) -> bool 
     }
 }
 
-/// Expands a command template into `(program, args)` while preserving paths with spaces.
 fn expand_command(
     template: &str,
     src: &Path,
@@ -73,14 +65,15 @@ fn expand_command(
     }
 
     if tokens.is_empty() {
-        return Err(CphError::Config("Empty toolchain command template.".to_string()));
+        return Err(CphError::Config(
+            "Empty toolchain command template.".to_string(),
+        ));
     }
 
     let program = tokens.remove(0);
     Ok((program, tokens))
 }
 
-/// Returns the build artifact path for compiled languages.
 fn build_binary_path(workspace: &Path, source_file: &Path) -> PathBuf {
     let stem = source_file
         .file_stem()
@@ -91,7 +84,6 @@ fn build_binary_path(workspace: &Path, source_file: &Path) -> PathBuf {
     build_dir.join(format!("{}{}", stem, ext))
 }
 
-/// Compiles `source_file` if the language toolchain defines a compile command.
 pub async fn compile_solution(
     workspace: &Path,
     source_file: &Path,
@@ -142,7 +134,6 @@ pub async fn compile_solution(
     }
 }
 
-/// Executes a single test case asynchronously with timeout enforcement.
 pub async fn run_test_case(
     workspace: &Path,
     source_file: &Path,
@@ -166,7 +157,8 @@ pub async fn run_test_case(
         .and_then(|s| s.to_str())
         .unwrap_or("Main");
 
-    let (program, args) = expand_command(&toolchain.run, source_file, bin_ref, src_dir, class_name)?;
+    let (program, args) =
+        expand_command(&toolchain.run, source_file, bin_ref, src_dir, class_name)?;
 
     let mut child = Command::new(&program)
         .args(&args)
@@ -178,7 +170,6 @@ pub async fn run_test_case(
         .map_err(|e| CphError::Execution(format!("Failed to execute '{}': {}", program, e)))?;
 
     if let Some(mut stdin) = child.stdin.take() {
-        // Ignore broken pipe in case the child exits before reading all input.
         let _ = stdin.write_all(test_case.input.as_bytes()).await;
         let _ = stdin.shutdown().await;
     }
@@ -226,7 +217,6 @@ pub async fn run_test_case(
     }
 }
 
-/// Compiles once and runs all requested test cases for a problem.
 pub async fn run_problem_tests(
     workspace: &Path,
     problem: &Problem,

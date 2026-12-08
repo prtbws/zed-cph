@@ -6,7 +6,6 @@ use crate::error::{CphError, Result};
 use crate::models::{Language, Problem};
 use crate::storage;
 
-/// Returns the default starter code template for a language.
 pub fn default_template(language: Language) -> &'static str {
     match language {
         Language::Cpp => {
@@ -34,10 +33,8 @@ int main() {
 
 import sys
 
-
 def solve() -> None:
     input = sys.stdin.readline
-
 
 if __name__ == "__main__":
     solve()
@@ -76,7 +73,6 @@ fn main() {
     }
 }
 
-/// Converts a problem slug (e.g. `g_greed`) to a valid Java PascalCase class name (`GGreed`).
 pub fn to_java_class_name(slug: &str) -> String {
     let mut class_name = String::new();
     for part in slug.split('_').filter(|p| !p.is_empty()) {
@@ -95,7 +91,6 @@ pub fn to_java_class_name(slug: &str) -> String {
     }
 }
 
-/// Computes the target solution filename for a problem and language.
 pub fn solution_filename(problem: &Problem, language: Language) -> String {
     match language {
         Language::Java => format!("{}.java", to_java_class_name(&problem.id)),
@@ -103,7 +98,6 @@ pub fn solution_filename(problem: &Problem, language: Language) -> String {
     }
 }
 
-/// Renders a starter template for the given problem and language.
 pub fn render_template(problem: &Problem, language: Language, config: &Config) -> String {
     let template = config
         .templates
@@ -121,9 +115,6 @@ pub fn render_template(problem: &Problem, language: Language, config: &Config) -
         .replace("{{CLASS_NAME}}", &class_name)
 }
 
-/// Generates a solution source file in `workspace`, updating and saving the problem metadata.
-///
-/// Refuses to overwrite an existing file unless `overwrite` is `true`.
 pub fn generate_solution_file(
     workspace: &Path,
     problem: &mut Problem,
@@ -152,7 +143,6 @@ pub fn generate_solution_file(
     Ok(target_path)
 }
 
-/// Associates an existing solution file with a problem without overwriting its contents.
 pub fn link_existing_solution_file(
     workspace: &Path,
     problem: &mut Problem,
@@ -166,7 +156,6 @@ pub fn link_existing_solution_file(
     Ok(target_path)
 }
 
-/// Launches Zed (or the configured editor command) to open `file_path` without blocking.
 pub fn open_in_editor(editor_command: &str, file_path: &Path) -> Result<()> {
     Command::new(editor_command)
         .arg(file_path)
@@ -200,16 +189,20 @@ mod tests {
         let cfg = Config::default();
         let mut prob = sample_problem();
 
-        let path = generate_solution_file(dir.path(), &mut prob, Language::Cpp, &cfg, false).unwrap();
+        let path =
+            generate_solution_file(dir.path(), &mut prob, Language::Cpp, &cfg, false).unwrap();
         assert!(path.exists());
-        assert_eq!(path.file_name().unwrap().to_str().unwrap(), "a_watermelon.cpp");
+        assert_eq!(
+            path.file_name().unwrap().to_str().unwrap(),
+            "a_watermelon.cpp"
+        );
 
         let content = std::fs::read_to_string(&path).unwrap();
         assert!(content.contains("// Problem: A. Watermelon"));
         assert!(content.contains("#include <bits/stdc++.h>"));
 
-        // Second call without overwrite=true must fail with FileExists
-        let err = generate_solution_file(dir.path(), &mut prob, Language::Cpp, &cfg, false).unwrap_err();
+        let err =
+            generate_solution_file(dir.path(), &mut prob, Language::Cpp, &cfg, false).unwrap_err();
         assert!(matches!(err, CphError::FileExists(_)));
     }
 
@@ -219,8 +212,12 @@ mod tests {
         let cfg = Config::default();
         let mut prob = sample_problem();
 
-        let path = generate_solution_file(dir.path(), &mut prob, Language::Java, &cfg, false).unwrap();
-        assert_eq!(path.file_name().unwrap().to_str().unwrap(), "AWatermelon.java");
+        let path =
+            generate_solution_file(dir.path(), &mut prob, Language::Java, &cfg, false).unwrap();
+        assert_eq!(
+            path.file_name().unwrap().to_str().unwrap(),
+            "AWatermelon.java"
+        );
 
         let content = std::fs::read_to_string(&path).unwrap();
         assert!(content.contains("public class AWatermelon"));

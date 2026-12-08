@@ -15,7 +15,6 @@ use zed_cph::{generator, runner, server, storage, ui};
     about = "Open-source Competitive Programming Helper (CPH) for Zed Editor"
 )]
 struct Cli {
-    /// Path to workspace directory (defaults to current working directory).
     #[arg(long, global = true)]
     workspace: Option<PathBuf>,
 
@@ -25,55 +24,37 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
-    /// Start the Competitive Companion HTTP listener in the background/terminal.
     Serve {
-        /// Override listening port (defaults to config ports, e.g. 27121).
         #[arg(short, long)]
         port: Option<u16>,
     },
-    /// Open the interactive CPH test case manager TUI (designed for Zed's dock panel).
     Ui,
-    /// Generate `.zed/tasks.json` and global Zed keybindings (`Alt+C`, `Alt+R`).
     InitZed {
-        /// Skip adding `Alt+C` / `Alt+R` shortcuts to Zed's global `keymap.json`.
         #[arg(long)]
         no_keymap: bool,
     },
-    /// Run test cases for a specific solution file.
     Run {
-        /// Path to the solution source file.
         file: PathBuf,
-        /// Optional 1-based test case ID to run (runs all if omitted).
         #[arg(short, long)]
         test: Option<usize>,
-        /// Optional problem ID if not automatically linked to `file`.
         #[arg(short, long)]
         problem: Option<String>,
-        /// Output comparison mode (`exact` or `whitespace`).
         #[arg(short, long)]
         compare: Option<String>,
     },
-    /// Generate and open a solution file for an already-imported problem.
     New {
-        /// Problem ID (slug) saved in `.cph/`.
         problem_id: String,
-        /// Programming language (cpp, python, java, rust).
         #[arg(short, long)]
         lang: Option<Language>,
-        /// Overwrite existing file if it already exists.
         #[arg(long)]
         overwrite: bool,
     },
-    /// List all imported problems in the workspace.
     Problems,
-    /// Manage sample and custom test cases for a problem.
     Tests {
         #[command(subcommand)]
         action: TestAction,
     },
-    /// View or update configuration (default language, ports, comparison mode).
     Config {
-        /// Set default language (cpp, python, java, rust).
         #[arg(long)]
         default_language: Option<Language>,
     },
@@ -81,9 +62,9 @@ enum Commands {
 
 #[derive(Debug, Subcommand)]
 enum TestAction {
-    /// List all sample and custom test cases for a problem.
-    List { problem_id: String },
-    /// Add a custom test case to a problem.
+    List {
+        problem_id: String,
+    },
     Add {
         problem_id: String,
         #[arg(short, long)]
@@ -91,7 +72,6 @@ enum TestAction {
         #[arg(short, long)]
         expected: Option<String>,
     },
-    /// Delete a test case by ID.
     Delete {
         problem_id: String,
         test_id: usize,
@@ -109,15 +89,18 @@ async fn main() -> Result<()> {
         .workspace
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
 
-    let config_path = Config::global_config_path()
-        .unwrap_or_else(|| workspace.join(".cph").join("config.toml"));
+    let config_path =
+        Config::global_config_path().unwrap_or_else(|| workspace.join(".cph").join("config.toml"));
     let mut config = Config::load_or_default(&config_path)?;
 
     match cli.command {
         Commands::Serve { port } => {
             let ports = port.map(|p| vec![p]).unwrap_or(config.ports.clone());
             let (addrs, mut rx) = server::start_listeners(&ports).await?;
-            println!("Listening for Competitive Companion (workspace: {}):", workspace.display());
+            println!(
+                "Listening for Competitive Companion (workspace: {}):",
+                workspace.display()
+            );
             for addr in addrs {
                 println!("  -> http://{}", addr);
             }
@@ -240,15 +223,12 @@ async fn main() -> Result<()> {
                 None => config.compare_mode,
             };
 
-            println!("Running {} ({}) [{}]...", prob.name, language, prob.platform);
+            println!(
+                "Running {} ({}) [{}]...",
+                prob.name, language, prob.platform
+            );
             let (compile_err, results) = runner::run_problem_tests(
-                &workspace,
-                &prob,
-                &abs_file,
-                language,
-                test,
-                mode,
-                &config,
+                &workspace, &prob, &abs_file, language, test, mode, &config,
             )
             .await?;
 
@@ -300,7 +280,10 @@ async fn main() -> Result<()> {
         Commands::Problems => {
             let problems = storage::list_problems(&workspace)?;
             if problems.is_empty() {
-                println!("No problems saved in {}.", storage::cph_dir(&workspace).display());
+                println!(
+                    "No problems saved in {}.",
+                    storage::cph_dir(&workspace).display()
+                );
             } else {
                 for p in problems {
                     println!(
@@ -316,7 +299,10 @@ async fn main() -> Result<()> {
         Commands::Tests { action } => match action {
             TestAction::List { problem_id } => {
                 let p = storage::load_problem(&workspace, &problem_id)?;
-                println!("{} ({}) — {} ms | {} MB", p.name, p.platform, p.time_limit_ms, p.memory_limit_mb);
+                println!(
+                    "{} ({}) — {} ms | {} MB",
+                    p.name, p.platform, p.time_limit_ms, p.memory_limit_mb
+                );
                 for t in &p.tests {
                     println!("--- Test #{} ({:?}) ---", t.id, t.kind);
                     println!("Input:\n{}", t.input.trim_end());
@@ -345,7 +331,11 @@ async fn main() -> Result<()> {
             if let Some(lang) = default_language {
                 config.default_language = Some(lang);
                 config.save(&config_path)?;
-                println!("Saved default language: {} ({})", lang, config_path.display());
+                println!(
+                    "Saved default language: {} ({})",
+                    lang,
+                    config_path.display()
+                );
             } else {
                 println!("Config path: {}", config_path.display());
                 println!("Default language: {:?}", config.default_language);

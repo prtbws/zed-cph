@@ -6,15 +6,12 @@ use tracing::{debug, error, info, warn};
 
 use crate::error::{CphError, Result};
 
-/// Raw JSON payload received from Competitive Companion.
 #[derive(Debug, Clone)]
 pub struct IncomingPayload {
     pub port: u16,
     pub body: String,
 }
 
-/// Starts HTTP/1.1 listeners on all configured localhost ports and forwards
-/// `POST /` bodies to the returned receiver channel.
 pub async fn start_listeners(
     ports: &[u16],
 ) -> Result<(Vec<SocketAddr>, mpsc::Receiver<IncomingPayload>)> {
@@ -32,7 +29,10 @@ pub async fn start_listeners(
         let listener = TcpListener::bind(addr).await?;
         let local_addr = listener.local_addr()?;
         bound_addrs.push(local_addr);
-        info!("Listening for Competitive Companion on http://{}", local_addr);
+        info!(
+            "Listening for Competitive Companion on http://{}",
+            local_addr
+        );
 
         let port_tx = tx.clone();
         tokio::spawn(async move {
@@ -67,7 +67,6 @@ async fn handle_connection(
     let (read_half, mut write_half) = stream.into_split();
     let mut reader = BufReader::new(read_half);
 
-    // Read request line (e.g. "POST / HTTP/1.1")
     let mut request_line = String::new();
     if reader.read_line(&mut request_line).await? == 0 {
         return Ok(());
@@ -80,7 +79,6 @@ async fn handle_connection(
     }
     let method = parts[0];
 
-    // Read headers
     let mut content_length: usize = 0;
     let mut expect_continue = false;
     loop {
@@ -116,7 +114,6 @@ async fn handle_connection(
         return Ok(());
     }
 
-    // Guard against unexpectedly huge payloads (16 MB cap)
     const MAX_BODY_BYTES: usize = 16 * 1024 * 1024;
     if content_length > MAX_BODY_BYTES {
         send_response(&mut write_half, 413, "Payload Too Large").await?;

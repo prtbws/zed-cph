@@ -126,8 +126,6 @@ impl AppState {
     }
 }
 
-/// Runs the interactive Ratatui TUI inside Zed's dockable terminal (or any terminal),
-/// while simultaneously listening for Competitive Companion payloads in the background.
 pub async fn run_tui(workspace: PathBuf, config: Config) -> Result<()> {
     let (bound_addrs, mut companion_rx) = match server::start_listeners(&config.ports).await {
         Ok((addrs, rx)) => (addrs, Some(rx)),
@@ -135,7 +133,10 @@ pub async fn run_tui(workspace: PathBuf, config: Config) -> Result<()> {
     };
 
     let listening_info = if bound_addrs.is_empty() {
-        format!("Listener unavailable (ports {:?} may be in use)", config.ports)
+        format!(
+            "Listener unavailable (ports {:?} may be in use)",
+            config.ports
+        )
     } else {
         let ports: Vec<String> = bound_addrs.iter().map(|a| a.to_string()).collect();
         format!("Listening: {}", ports.join(", "))
@@ -176,7 +177,6 @@ async fn run_event_loop(
     loop {
         terminal.draw(|f| draw_ui(f, app))?;
 
-        // Drain background worker events
         while let Ok(ev) = worker_rx.try_recv() {
             app.running = false;
             match ev {
@@ -209,12 +209,13 @@ async fn run_event_loop(
             }
         }
 
-        // Drain incoming Competitive Companion payloads
         if let Some(ref mut rx) = companion_rx {
             while let Ok(payload) = rx.try_recv() {
                 match storage::parse_companion_json(&payload.body) {
                     Ok(mut problem) => {
-                        if let Err(e) = storage::upsert_imported_problem(&app.workspace, problem.clone()) {
+                        if let Err(e) =
+                            storage::upsert_imported_problem(&app.workspace, problem.clone())
+                        {
                             app.status_message = format!("Failed to save problem: {}", e);
                             continue;
                         }
@@ -222,19 +223,21 @@ async fn run_event_loop(
                         if let Some(lang) = app.config.default_language {
                             create_or_prompt_existing(app, &mut problem, lang, false);
                         } else {
-                            app.status_message =
-                                format!("New problem arrived: {}. Select a language.", problem.name);
+                            app.status_message = format!(
+                                "New problem arrived: {}. Select a language.",
+                                problem.name
+                            );
                             app.modal = ModalState::LanguagePicker { problem };
                         }
                     }
                     Err(e) => {
-                        app.status_message = format!("Invalid Competitive Companion payload: {}", e);
+                        app.status_message =
+                            format!("Invalid Competitive Companion payload: {}", e);
                     }
                 }
             }
         }
 
-        // Poll keyboard events with short timeout so background updates render promptly
         if event::poll(Duration::from_millis(50))? {
             if let Event::Key(key) = event::read()? {
                 if handle_key_event(app, key, worker_tx)? {
@@ -281,7 +284,6 @@ fn handle_key_event(
         return Ok(false);
     }
 
-    // Handle active modal first
     match &mut app.modal {
         ModalState::LanguagePicker { .. } => {
             let lang = match key.code {
@@ -321,8 +323,7 @@ fn handle_key_event(
                         app.reload_problems(Some(&problem.id));
                         let _ =
                             generator::open_in_editor(&app.config.editor_command, &existing_path);
-                        app.status_message =
-                            format!("Opened existing {}", existing_path.display());
+                        app.status_message = format!("Opened existing {}", existing_path.display());
                     }
                 }
                 KeyCode::Char('r') => {
@@ -472,7 +473,11 @@ fn handle_key_event(
         ModalState::Help => {
             if matches!(
                 key.code,
-                KeyCode::Esc | KeyCode::Enter | KeyCode::Char('?') | KeyCode::Char('h') | KeyCode::Char('q')
+                KeyCode::Esc
+                    | KeyCode::Enter
+                    | KeyCode::Char('?')
+                    | KeyCode::Char('h')
+                    | KeyCode::Char('q')
             ) {
                 app.modal = ModalState::None;
             }
@@ -481,7 +486,6 @@ fn handle_key_event(
         ModalState::None => {}
     }
 
-    // Normal mode keys
     match key.code {
         KeyCode::Char('?') | KeyCode::Char('h') => {
             app.modal = ModalState::Help;
@@ -552,8 +556,7 @@ fn handle_key_event(
                         app.reload_problems(None);
                         app.status_message = format!("Deleted custom test #{}.", tc.id);
                     } else {
-                        app.status_message =
-                            "Only custom test cases can be deleted.".to_string();
+                        app.status_message = "Only custom test cases can be deleted.".to_string();
                     }
                 }
             }
@@ -691,9 +694,6 @@ fn spawn_run(
 }
 
 fn draw_ui(f: &mut Frame, app: &AppState) {
-    // Outer horizontal split:
-    // Left = Problem Info + (Tests | Input | Expected | Actual)
-    // Right = Full-height Status + Full-height thin Keys
     let outer_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
@@ -705,13 +705,9 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
 
     let left_vertical = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(3),
-            Constraint::Min(6),
-        ])
+        .constraints([Constraint::Length(3), Constraint::Min(6)])
         .split(outer_chunks[0]);
 
-    // Header: Compact 1-line Problem Info (spans only up to end of Actual Output)
     let header_line = if let Some(ref prob) = app.active_problem {
         let lang_str = prob
             .language
@@ -727,7 +723,12 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
             ),
             Span::raw(format!(
                 "| {} | {}ms/{}MB | {} ({}) | {:?}",
-                prob.platform, prob.time_limit_ms, prob.memory_limit_mb, src_str, lang_str, app.compare_mode
+                prob.platform,
+                prob.time_limit_ms,
+                prob.memory_limit_mb,
+                src_str,
+                lang_str,
+                app.compare_mode
             )),
         ])
     } else {
@@ -738,7 +739,10 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
                     .fg(Color::Cyan)
                     .add_modifier(Modifier::BOLD),
             ),
-            Span::raw(format!("| {} | Press 'p' to load a problem", app.listening_info)),
+            Span::raw(format!(
+                "| {} | Press 'p' to load a problem",
+                app.listening_info
+            )),
         ])
     };
 
@@ -749,13 +753,9 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
     );
     f.render_widget(header, left_vertical[0]);
 
-    // Left body: Tests | Input | Expected Output | Actual Output
     let body_chunks = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([
-            Constraint::Length(20),
-            Constraint::Min(28),
-        ])
+        .constraints([Constraint::Length(20), Constraint::Min(28)])
         .split(left_vertical[1]);
 
     let items: Vec<ListItem> = if let Some(ref prob) = app.active_problem {
@@ -780,7 +780,10 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
 
                 ListItem::new(Line::from(vec![
                     Span::raw(format!("#{}[{}] ", tc.id, kind_tag)),
-                    Span::styled(status_str, Style::default().fg(color).add_modifier(Modifier::BOLD)),
+                    Span::styled(
+                        status_str,
+                        Style::default().fg(color).add_modifier(Modifier::BOLD),
+                    ),
                 ]))
             })
             .collect()
@@ -802,7 +805,6 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
         );
     f.render_stateful_widget(list, body_chunks[0], &mut list_state);
 
-    // Middle area: 3 separate boxes for Input, Expected Output, and Actual Output
     let detail_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
@@ -881,37 +883,32 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
         detail_chunks[2],
     );
 
-    // Full-height Status box
     let next_hint = next_step_hint(app);
     let status_lines = vec![
         Line::from(Span::styled(
             "Status:",
-            Style::default().fg(Color::LightBlue).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(Color::LightBlue)
+                .add_modifier(Modifier::BOLD),
         )),
         Line::from(app.status_message.as_str()),
         Line::from(""),
         Line::from(Span::styled(
             "Next:",
-            Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(Color::Yellow)
+                .add_modifier(Modifier::BOLD),
         )),
         Line::from(next_hint),
     ];
     let status_panel = Paragraph::new(status_lines)
         .wrap(Wrap { trim: false })
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Status "),
-        );
+        .block(Block::default().borders(Borders::ALL).title(" Status "));
     f.render_widget(status_panel, outer_chunks[1]);
 
-    // Rightmost column: 2-column Keys box + compact neon PRTBWS box at bottom
     let right_col = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Min(6),
-            Constraint::Length(4),
-        ])
+        .constraints([Constraint::Min(6), Constraint::Length(4)])
         .split(outer_chunks[2]);
 
     let keys_lines = vec![
@@ -924,28 +921,54 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
     ];
     let keys_panel = Paragraph::new(keys_lines)
         .style(Style::default().fg(Color::Cyan))
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Keys "),
-        );
+        .block(Block::default().borders(Borders::ALL).title(" Keys "));
     f.render_widget(keys_panel, right_col[0]);
 
     let credit_lines = vec![
         Line::from(vec![
             Span::styled(" ✦ ", Style::default().fg(Color::Rgb(255, 130, 0))),
-            Span::styled("PR", Style::default().fg(Color::Rgb(255, 130, 0)).add_modifier(Modifier::BOLD)),
-            Span::styled("TB", Style::default().fg(Color::Rgb(255, 255, 255)).add_modifier(Modifier::BOLD)),
-            Span::styled("WS", Style::default().fg(Color::Rgb(0, 230, 70)).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                "PR",
+                Style::default()
+                    .fg(Color::Rgb(255, 130, 0))
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                "TB",
+                Style::default()
+                    .fg(Color::Rgb(255, 255, 255))
+                    .add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(
+                "WS",
+                Style::default()
+                    .fg(Color::Rgb(0, 230, 70))
+                    .add_modifier(Modifier::BOLD),
+            ),
             Span::styled(" ✦", Style::default().fg(Color::Rgb(0, 230, 70))),
         ]),
         Line::from(vec![
             Span::raw(" "),
-            Span::styled("GitHub", Style::default().fg(Color::Rgb(240, 246, 252)).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                "GitHub",
+                Style::default()
+                    .fg(Color::Rgb(240, 246, 252))
+                    .add_modifier(Modifier::BOLD),
+            ),
             Span::raw("  "),
-            Span::styled("𝕏", Style::default().fg(Color::Rgb(0, 255, 255)).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                "𝕏",
+                Style::default()
+                    .fg(Color::Rgb(0, 255, 255))
+                    .add_modifier(Modifier::BOLD),
+            ),
             Span::raw("  "),
-            Span::styled("in", Style::default().fg(Color::Rgb(10, 160, 255)).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                "in",
+                Style::default()
+                    .fg(Color::Rgb(10, 160, 255))
+                    .add_modifier(Modifier::BOLD),
+            ),
         ]),
     ];
     let credit_panel = Paragraph::new(credit_lines).block(
@@ -956,7 +979,6 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
     );
     f.render_widget(credit_panel, right_col[1]);
 
-    // Modals
     match &app.modal {
         ModalState::LanguagePicker { problem } => {
             let area = centered_rect(50, 35, f.area());
@@ -1114,28 +1136,45 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
             let area = centered_rect(72, 70, f.area());
             f.render_widget(Clear, area);
             let help_lines = vec![
-                Line::from(Span::styled("Navigation & Problems", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
+                Line::from(Span::styled(
+                    "Navigation & Problems",
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD),
+                )),
                 Line::from("  ↑ / ↓ (or j / k) : Select test case"),
                 Line::from("  p                : Switch between saved problems"),
                 Line::from("  o                : Open/create solution file in Zed"),
                 Line::from(""),
-                Line::from(Span::styled("Running Tests", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
+                Line::from(Span::styled(
+                    "Running Tests",
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD),
+                )),
                 Line::from("  r                : Run selected test case"),
                 Line::from("  a (or R)         : Run all test cases"),
                 Line::from("  s                : Run sample test cases only"),
                 Line::from("  c                : Run custom test cases only"),
                 Line::from("  m                : Toggle Exact vs Whitespace-Insensitive compare"),
                 Line::from(""),
-                Line::from(Span::styled("Custom Test Cases", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))),
+                Line::from(Span::styled(
+                    "Custom Test Cases",
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD),
+                )),
                 Line::from("  n                : Add new custom test case"),
                 Line::from("  e                : Edit selected test case"),
                 Line::from("  d                : Delete selected custom test case"),
                 Line::from(""),
                 Line::from("Press Esc, Enter, or ? to close."),
             ];
-            let popup = Paragraph::new(help_lines)
-                .wrap(Wrap { trim: false })
-                .block(Block::default().borders(Borders::ALL).title(" zed-cph Key Guide "));
+            let popup = Paragraph::new(help_lines).wrap(Wrap { trim: false }).block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(" zed-cph Key Guide "),
+            );
             f.render_widget(popup, area);
         }
         ModalState::None => {}
@@ -1188,7 +1227,6 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
         .split(popup_layout[1])[1]
 }
 
-/// Writes `.zed/tasks.json` in `workspace` for one-click / one-keystroke Zed integration.
 pub fn write_zed_tasks(workspace: &Path) -> Result<PathBuf> {
     let zed_dir = workspace.join(".zed");
     std::fs::create_dir_all(&zed_dir)?;
@@ -1225,7 +1263,6 @@ pub fn write_zed_tasks(workspace: &Path) -> Result<PathBuf> {
     Ok(tasks_path)
 }
 
-/// Outcome of installing CPH keybindings into Zed's global `keymap.json`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeymapInstallOutcome {
     Created(PathBuf),
@@ -1234,7 +1271,6 @@ pub enum KeymapInstallOutcome {
     SkippedManual(PathBuf),
 }
 
-/// Returns the default OS path to Zed's global `keymap.json`.
 pub fn zed_keymap_path() -> Option<PathBuf> {
     if cfg!(windows) {
         dirs::config_dir().map(|d| d.join("Zed").join("keymap.json"))
@@ -1243,7 +1279,6 @@ pub fn zed_keymap_path() -> Option<PathBuf> {
     }
 }
 
-/// Strips `//` line comments outside of strings so standard Zed `keymap.json` files can be parsed.
 fn strip_json_line_comments(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for line in input.lines() {
@@ -1277,8 +1312,6 @@ fn strip_json_line_comments(input: &str) -> String {
     out
 }
 
-/// Safely adds `alt-c` (`CPH: Open Test Panel`) and `alt-r` (`CPH: Run Active File`)
-/// to Zed's `keymap.json` without overwriting existing bindings.
 pub fn install_zed_keymap(keymap_path: &Path) -> Result<KeymapInstallOutcome> {
     let cph_entry = serde_json::json!({
         "context": "Workspace",
@@ -1344,15 +1377,12 @@ mod tests {
         let dir = tempdir().unwrap();
         let km_path = dir.path().join("keymap.json");
 
-        // Fresh creation
         let res1 = install_zed_keymap(&km_path).unwrap();
         assert!(matches!(res1, KeymapInstallOutcome::Created(_)));
 
-        // Idempotent second call
         let res2 = install_zed_keymap(&km_path).unwrap();
         assert!(matches!(res2, KeymapInstallOutcome::AlreadyConfigured(_)));
 
-        // Merge into existing file with comments
         std::fs::write(
             &km_path,
             "// user keymap\n[\n  { \"bindings\": { \"ctrl-k\": \"editor::DeleteLine\" } }\n]\n",
