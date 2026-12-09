@@ -9,16 +9,19 @@ use crate::error::{CphError, Result};
 use crate::models::{CompareMode, Language, Problem, TestCase, TestResult, TestStatus};
 use crate::storage;
 
+/// Outcome of compiling a solution before running test cases.
 #[derive(Debug, Clone)]
 pub enum CompileOutcome {
     Ready { binary_path: Option<PathBuf> },
     Failed { stderr: String },
 }
 
+/// Converts Windows `\r\n` line endings to `\n`.
 fn normalize_newlines(s: &str) -> String {
     s.replace("\r\n", "\n")
 }
 
+/// Strips trailing whitespace on each line and removes leading/trailing blank lines.
 fn normalize_whitespace_insensitive(s: &str) -> String {
     let normalized = normalize_newlines(s);
     let lines: Vec<&str> = normalized.lines().map(|line| line.trim_end()).collect();
@@ -34,6 +37,7 @@ fn normalize_whitespace_insensitive(s: &str) -> String {
     lines[start..end].join("\n")
 }
 
+/// Compares program output against expected output using the selected `CompareMode`.
 pub fn compare_outputs(actual: &str, expected: &str, mode: CompareMode) -> bool {
     match mode {
         CompareMode::Exact => normalize_newlines(actual) == normalize_newlines(expected),
@@ -43,6 +47,7 @@ pub fn compare_outputs(actual: &str, expected: &str, mode: CompareMode) -> bool 
     }
 }
 
+/// Expands `{src}`, `{bin}`, `{dir}`, and `{class}` placeholders into a program + arguments list.
 fn expand_command(
     template: &str,
     src: &Path,
@@ -74,6 +79,7 @@ fn expand_command(
     Ok((program, tokens))
 }
 
+/// Computes where compiled binaries should be stored inside `.cph/build/`.
 fn build_binary_path(workspace: &Path, source_file: &Path) -> PathBuf {
     let stem = source_file
         .file_stem()
@@ -84,6 +90,7 @@ fn build_binary_path(workspace: &Path, source_file: &Path) -> PathBuf {
     build_dir.join(format!("{}{}", stem, ext))
 }
 
+/// Compiles the solution if the language toolchain defines a compile step (e.g. C++, Java, Rust).
 pub async fn compile_solution(
     workspace: &Path,
     source_file: &Path,
@@ -134,6 +141,7 @@ pub async fn compile_solution(
     }
 }
 
+/// Executes a single test case with stdin piped and enforces the problem's time limit.
 pub async fn run_test_case(
     workspace: &Path,
     source_file: &Path,
@@ -217,6 +225,7 @@ pub async fn run_test_case(
     }
 }
 
+/// Compiles the solution once and runs either one specific test case or all test cases.
 pub async fn run_problem_tests(
     workspace: &Path,
     problem: &Problem,

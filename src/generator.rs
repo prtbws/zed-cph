@@ -6,6 +6,7 @@ use crate::error::{CphError, Result};
 use crate::models::{Language, Problem};
 use crate::storage;
 
+/// Returns the built-in starter template for a given language with placeholder tags.
 pub fn default_template(language: Language) -> &'static str {
     match language {
         Language::Cpp => {
@@ -73,6 +74,7 @@ fn main() {
     }
 }
 
+/// Converts a snake_case problem slug into a valid PascalCase Java class name.
 pub fn to_java_class_name(slug: &str) -> String {
     let mut class_name = String::new();
     for part in slug.split('_').filter(|p| !p.is_empty()) {
@@ -91,6 +93,7 @@ pub fn to_java_class_name(slug: &str) -> String {
     }
 }
 
+/// Computes the target source filename for a problem and language.
 pub fn solution_filename(problem: &Problem, language: Language) -> String {
     match language {
         Language::Java => format!("{}.java", to_java_class_name(&problem.id)),
@@ -98,6 +101,7 @@ pub fn solution_filename(problem: &Problem, language: Language) -> String {
     }
 }
 
+/// Fills in problem metadata placeholders in either a custom user template or the default template.
 pub fn render_template(problem: &Problem, language: Language, config: &Config) -> String {
     let template = config
         .templates
@@ -115,6 +119,8 @@ pub fn render_template(problem: &Problem, language: Language, config: &Config) -
         .replace("{{CLASS_NAME}}", &class_name)
 }
 
+/// Creates a new solution file from a template and links it to the problem in storage.
+/// Refuses to overwrite an existing file unless `overwrite` is true.
 pub fn generate_solution_file(
     workspace: &Path,
     problem: &mut Problem,
@@ -143,6 +149,7 @@ pub fn generate_solution_file(
     Ok(target_path)
 }
 
+/// Links an already-existing solution file on disk to the problem without modifying its contents.
 pub fn link_existing_solution_file(
     workspace: &Path,
     problem: &mut Problem,
@@ -156,6 +163,7 @@ pub fn link_existing_solution_file(
     Ok(target_path)
 }
 
+/// Spawns the configured editor (e.g. Zed) to open the given source file.
 pub fn open_in_editor(editor_command: &str, file_path: &Path) -> Result<()> {
     Command::new(editor_command)
         .arg(file_path)

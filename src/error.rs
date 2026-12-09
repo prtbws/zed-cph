@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use thiserror::Error;
 
+/// Unified error type used across all modules in zed-cph.
 #[derive(Debug, Error)]
 pub enum CphError {
     #[error("I/O error: {0}")]
@@ -31,4 +32,5 @@ pub enum CphError {
     Execution(String),
 }
 
+/// Convenience Result alias using `CphError`.
 pub type Result<T> = std::result::Result<T, CphError>;

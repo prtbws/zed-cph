@@ -8,6 +8,7 @@ use zed_cph::error::{CphError, Result};
 use zed_cph::models::{CompareMode, Language, Problem, TestStatus};
 use zed_cph::{generator, runner, server, storage, ui};
 
+/// Top-level CLI arguments for `zed-cph`.
 #[derive(Debug, Parser)]
 #[command(
     name = "zed-cph",
@@ -22,17 +23,22 @@ struct Cli {
     command: Commands,
 }
 
+/// Available CLI subcommands (listener, TUI, Zed setup, test runner, problem/test management).
 #[derive(Debug, Subcommand)]
 enum Commands {
+    /// Start the headless Competitive Companion HTTP listener.
     Serve {
         #[arg(short, long)]
         port: Option<u16>,
     },
+    /// Launch the interactive terminal UI (TUI).
     Ui,
+    /// Write `.zed/tasks.json` and optionally install Zed keybindings (`Alt+C`, `Alt+R`).
     InitZed {
         #[arg(long)]
         no_keymap: bool,
     },
+    /// Compile and run tests for a solution file.
     Run {
         file: PathBuf,
         #[arg(short, long)]
@@ -42,6 +48,7 @@ enum Commands {
         #[arg(short, long)]
         compare: Option<String>,
     },
+    /// Generate a solution file from a template for an existing problem.
     New {
         problem_id: String,
         #[arg(short, long)]
@@ -49,17 +56,21 @@ enum Commands {
         #[arg(long)]
         overwrite: bool,
     },
+    /// List all problems saved in the current workspace.
     Problems,
+    /// Inspect, add, or delete test cases for a problem.
     Tests {
         #[command(subcommand)]
         action: TestAction,
     },
+    /// View or update global configuration settings.
     Config {
         #[arg(long)]
         default_language: Option<Language>,
     },
 }
 
+/// Subcommands under `zed-cph tests`.
 #[derive(Debug, Subcommand)]
 enum TestAction {
     List {
@@ -349,6 +360,7 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
+/// Prompts the user on stdin to pick a programming language when no default is set.
 fn prompt_language_selection() -> Result<Language> {
     println!("Select language:");
     println!("  1) C++");
@@ -369,6 +381,7 @@ fn prompt_language_selection() -> Result<Language> {
     }
 }
 
+/// Generates a solution file and opens it in Zed, or prompts if the file already exists.
 fn handle_create_and_open(
     workspace: &std::path::Path,
     problem: &mut Problem,

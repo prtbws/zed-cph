@@ -5,12 +5,15 @@ use std::path::{Path, PathBuf};
 use crate::error::Result;
 use crate::models::{CompareMode, Language};
 
+/// Compile and run command templates for a single programming language.
+/// Placeholders like `{src}`, `{bin}`, `{dir}`, and `{class}` are expanded at runtime.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LanguageToolchain {
     pub compile: Option<String>,
     pub run: String,
 }
 
+/// Global user configuration stored in `config.toml`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
     pub default_language: Option<Language>,
@@ -23,6 +26,7 @@ pub struct Config {
 }
 
 impl Default for Config {
+    /// Builds default toolchains (C++, Python, Java, Rust) and listener/editor settings.
     fn default() -> Self {
         let mut toolchains = HashMap::new();
         toolchains.insert(
@@ -70,10 +74,12 @@ impl Default for Config {
 }
 
 impl Config {
+    /// Returns the OS-specific path to `zed-cph/config.toml`.
     pub fn global_config_path() -> Option<PathBuf> {
         dirs::config_dir().map(|dir| dir.join("zed-cph").join("config.toml"))
     }
 
+    /// Loads config from disk if it exists, otherwise falls back to defaults.
     pub fn load_or_default(path: &Path) -> Result<Self> {
         if path.exists() {
             let content = std::fs::read_to_string(path)?;
@@ -83,6 +89,7 @@ impl Config {
         }
     }
 
+    /// Serializes and writes the config to disk, creating parent directories if needed.
     pub fn save(&self, path: &Path) -> Result<()> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;

@@ -4,8 +4,10 @@ use std::path::{Path, PathBuf};
 use crate::error::{CphError, Result};
 use crate::models::{Problem, TestCase, TestCaseKind};
 
+/// Hidden directory name where problem metadata and build artifacts are stored.
 pub const CPH_DIR: &str = ".cph";
 
+/// Shape of a single test case inside Competitive Companion's JSON payload.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CompanionTest {
@@ -13,6 +15,7 @@ struct CompanionTest {
     output: String,
 }
 
+/// JSON payload sent by the Competitive Companion browser extension.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CompanionPayload {
@@ -37,6 +40,7 @@ fn default_time_limit() -> u64 {
     2000
 }
 
+/// Converts a problem title into a filesystem-safe lowercase snake_case ID.
 pub fn slugify_problem_name(name: &str) -> String {
     let mut slug = String::with_capacity(name.len());
     let mut prev_underscore = false;
@@ -59,6 +63,7 @@ pub fn slugify_problem_name(name: &str) -> String {
     }
 }
 
+/// Extracts a clean platform name from the Competitive Companion `group` field or URL host.
 pub fn extract_platform(group: &str, url: &str) -> String {
     let trimmed = group.trim();
     if !trimmed.is_empty() {
@@ -86,6 +91,7 @@ pub fn extract_platform(group: &str, url: &str) -> String {
     "Unknown".to_string()
 }
 
+/// Parses raw Competitive Companion JSON into our internal `Problem` struct.
 pub fn parse_companion_json(json_str: &str) -> Result<Problem> {
     let payload: CompanionPayload = serde_json::from_str(json_str)?;
     let id = slugify_problem_name(&payload.name);
@@ -116,14 +122,17 @@ pub fn parse_companion_json(json_str: &str) -> Result<Problem> {
     })
 }
 
+/// Returns the `.cph` storage directory for a workspace.
 pub fn cph_dir(workspace: &Path) -> PathBuf {
     workspace.join(CPH_DIR)
 }
 
+/// Returns the JSON file path for a specific problem ID.
 pub fn problem_file_path(workspace: &Path, problem_id: &str) -> PathBuf {
     cph_dir(workspace).join(format!("{}.json", problem_id))
 }
 
+/// Writes a problem's metadata and tests to `.cph/<id>.json`.
 pub fn save_problem(workspace: &Path, problem: Problem) -> Result<PathBuf> {
     let dir = cph_dir(workspace);
     std::fs::create_dir_all(&dir)?;
@@ -134,6 +143,7 @@ pub fn save_problem(workspace: &Path, problem: Problem) -> Result<PathBuf> {
     Ok(path)
 }
 
+/// Saves a newly imported problem while preserving existing language, source file, and custom tests.
 pub fn upsert_imported_problem(workspace: &Path, mut problem: Problem) -> Result<PathBuf> {
     let path = problem_file_path(workspace, &problem.id);
     if path.exists() {
@@ -160,6 +170,7 @@ pub fn upsert_imported_problem(workspace: &Path, mut problem: Problem) -> Result
     save_problem(workspace, problem)
 }
 
+/// Loads a single problem by ID from `.cph/<id>.json`.
 pub fn load_problem(workspace: &Path, problem_id: &str) -> Result<Problem> {
     let path = problem_file_path(workspace, problem_id);
     if !path.exists() {
@@ -169,6 +180,7 @@ pub fn load_problem(workspace: &Path, problem_id: &str) -> Result<Problem> {
     Ok(serde_json::from_str(&content)?)
 }
 
+/// Lists all saved problems in `.cph/`, sorted alphabetically by ID.
 pub fn list_problems(workspace: &Path) -> Result<Vec<Problem>> {
     let dir = cph_dir(workspace);
     if !dir.exists() {
@@ -190,6 +202,7 @@ pub fn list_problems(workspace: &Path) -> Result<Vec<Problem>> {
     Ok(problems)
 }
 
+/// Looks up which problem is linked to a given source file path or filename.
 pub fn find_problem_by_source(workspace: &Path, source_path: &Path) -> Result<Option<Problem>> {
     let target_name = source_path
         .file_name()
@@ -219,10 +232,12 @@ pub fn find_problem_by_source(workspace: &Path, source_path: &Path) -> Result<Op
     Ok(None)
 }
 
+/// Filters a problem's test cases by kind (Sample or Custom).
 pub fn tests_by_kind(problem: &Problem, kind: TestCaseKind) -> Vec<&TestCase> {
     problem.tests.iter().filter(|t| t.kind == kind).collect()
 }
 
+/// Appends a new custom test case to a saved problem.
 pub fn add_custom_test(
     workspace: &Path,
     problem_id: &str,
@@ -242,6 +257,7 @@ pub fn add_custom_test(
     Ok(test)
 }
 
+/// Updates the input and/or expected output of an existing test case.
 pub fn edit_test_case(
     workspace: &Path,
     problem_id: &str,
@@ -270,6 +286,7 @@ pub fn edit_test_case(
     Ok(updated)
 }
 
+/// Removes a test case by ID from a saved problem.
 pub fn delete_test_case(workspace: &Path, problem_id: &str, test_id: usize) -> Result<()> {
     let mut problem = load_problem(workspace, problem_id)?;
     let before = problem.tests.len();

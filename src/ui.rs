@@ -9,7 +9,7 @@ use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
 };
 use ratatui::backend::CrosstermBackend;
-use ratatui::layout::{Constraint, Direction, Layout, Rect};
+use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{
@@ -23,6 +23,7 @@ use crate::error::{CphError, Result};
 use crate::models::{CompareMode, Language, Problem, TestCaseKind, TestResult, TestStatus};
 use crate::{generator, runner, server, storage};
 
+/// Tracks which input field is currently focused inside the custom test editor modal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum EditorField {
     Input,
@@ -30,6 +31,7 @@ enum EditorField {
     SaveButton,
 }
 
+/// Active popup modal state (or `None` when viewing the main dashboard).
 #[derive(Debug, Clone)]
 enum ModalState {
     None,
@@ -54,6 +56,7 @@ enum ModalState {
     Help,
 }
 
+/// Messages sent from background test-runner tasks back to the TUI event loop.
 enum WorkerEvent {
     RunFinished {
         problem_id: String,
@@ -65,6 +68,7 @@ enum WorkerEvent {
     },
 }
 
+/// Holds all runtime state for the interactive terminal UI.
 struct AppState {
     workspace: PathBuf,
     config: Config,
@@ -80,6 +84,7 @@ struct AppState {
 }
 
 impl AppState {
+    /// Initializes TUI state by loading saved problems and user preferences.
     fn new(workspace: PathBuf, config: Config, listening_info: String) -> Result<Self> {
         let problems = storage::list_problems(&workspace)?;
         let active_problem = problems.first().cloned();
@@ -101,6 +106,7 @@ impl AppState {
         })
     }
 
+    /// Refreshes the problem list from `.cph/` and optionally selects a specific problem ID.
     fn reload_problems(&mut self, select_id: Option<&str>) {
         if let Ok(list) = storage::list_problems(&self.workspace) {
             self.problems = list;
@@ -118,6 +124,7 @@ impl AppState {
         }
     }
 
+    /// Returns the ID of the currently highlighted test case, if any.
     fn selected_test_id(&self) -> Option<usize> {
         self.active_problem
             .as_ref()
@@ -126,6 +133,7 @@ impl AppState {
     }
 }
 
+/// Starts the Competitive Companion HTTP listener and launches the full-screen Ratatui TUI.
 pub async fn run_tui(workspace: PathBuf, config: Config) -> Result<()> {
     let (bound_addrs, mut companion_rx) = match server::start_listeners(&config.ports).await {
         Ok((addrs, rx)) => (addrs, Some(rx)),
@@ -167,6 +175,7 @@ pub async fn run_tui(workspace: PathBuf, config: Config) -> Result<()> {
     run_result
 }
 
+/// Main UI loop: redraws the screen, processes background test results, imports incoming problems, and handles keyboard input.
 async fn run_event_loop(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
     app: &mut AppState,
@@ -250,6 +259,7 @@ async fn run_event_loop(
     Ok(())
 }
 
+/// Creates a solution file and opens it in the editor, or opens a prompt if the file already exists.
 fn create_or_prompt_existing(
     app: &mut AppState,
     problem: &mut Problem,
@@ -275,6 +285,8 @@ fn create_or_prompt_existing(
     }
 }
 
+/// Dispatches key presses to either the active modal dialog or the main dashboard shortcuts.
+/// Returns `true` when the user requests to quit.
 fn handle_key_event(
     app: &mut AppState,
     key: KeyEvent,
@@ -610,6 +622,7 @@ fn handle_key_event(
     Ok(false)
 }
 
+/// Spawns an async background task to compile and run either selected or all test cases.
 fn spawn_run(
     app: &mut AppState,
     filter_ids: Option<Vec<usize>>,
@@ -693,14 +706,12 @@ fn spawn_run(
     });
 }
 
+/// Renders the entire TUI layout: header, test list, horizontal I/O panes, status box,
+/// key-hint box, borderless credit line, and modals.
 fn draw_ui(f: &mut Frame, app: &AppState) {
     let outer_chunks = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([
-            Constraint::Min(48),
-            Constraint::Length(24),
-            Constraint::Length(17),
-        ])
+        .constraints([Constraint::Min(48), Constraint::Length(26)])
         .split(f.area());
 
     let left_vertical = Layout::default()
@@ -883,6 +894,11 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
         detail_chunks[2],
     );
 
+    let right_col = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints([Constraint::Min(6), Constraint::Length(3)])
+        .split(outer_chunks[1]);
+
     let next_hint = next_step_hint(app);
     let status_lines = vec![
         Line::from(Span::styled(
@@ -904,100 +920,44 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
     let status_panel = Paragraph::new(status_lines)
         .wrap(Wrap { trim: false })
         .block(Block::default().borders(Borders::ALL).title(" Status "));
-    f.render_widget(status_panel, outer_chunks[1]);
+    f.render_widget(status_panel, right_col[0]);
 
-    let right_col = Layout::default()
-        .direction(Direction::Vertical)
-        .constraints([Constraint::Min(6), Constraint::Length(4)])
-        .split(outer_chunks[2]);
-
-    let keys_lines = vec![
-        Line::from("r:Run  a:All"),
-        Line::from("s:Smpl c:Cust"),
-        Line::from("n:New  e:Edit"),
-        Line::from("d:Del  m:Mode"),
-        Line::from("p:Prob o:Zed"),
-        Line::from("?:Help q:Quit"),
-    ];
-    let keys_panel = Paragraph::new(keys_lines)
-        .style(Style::default().fg(Color::Cyan))
-        .block(Block::default().borders(Borders::ALL).title(" Keys "));
-    f.render_widget(keys_panel, right_col[0]);
-
-    let credit_lines = vec![
-        Line::from(vec![
-            Span::styled(" ✦ ", Style::default().fg(Color::Rgb(255, 130, 0))),
-            Span::styled(
-                "PR",
-                Style::default()
-                    .fg(Color::Rgb(255, 130, 0))
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(
-                "TB",
-                Style::default()
-                    .fg(Color::Rgb(255, 255, 255))
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(
-                "WS",
-                Style::default()
-                    .fg(Color::Rgb(0, 230, 70))
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(" ✦", Style::default().fg(Color::Rgb(0, 230, 70))),
-        ]),
-        Line::from(vec![
-            Span::raw(" "),
-            Span::styled(
-                "GitHub",
-                Style::default()
-                    .fg(Color::Rgb(240, 246, 252))
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("  "),
-            Span::styled(
-                "𝕏",
-                Style::default()
-                    .fg(Color::Rgb(0, 255, 255))
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::raw("  "),
-            Span::styled(
-                "in",
-                Style::default()
-                    .fg(Color::Rgb(10, 160, 255))
-                    .add_modifier(Modifier::BOLD),
-            ),
-        ]),
-    ];
-    let credit_panel = Paragraph::new(credit_lines).block(
+    let keys_hint_panel = Paragraph::new(Line::from(Span::styled(
+        "?: all keys  q: quit",
+        Style::default().fg(Color::Cyan),
+    )))
+    .alignment(Alignment::Center)
+    .block(
         Block::default()
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
-            .border_style(Style::default().fg(Color::Rgb(255, 130, 0))),
+            .border_style(Style::default().fg(Color::DarkGray)),
     );
-    f.render_widget(credit_panel, right_col[1]);
+    f.render_widget(keys_hint_panel, right_col[1]);
 
     match &app.modal {
         ModalState::LanguagePicker { problem } => {
-            let area = centered_rect(50, 35, f.area());
+            let area = centered_rect(58, 22, f.area());
             f.render_widget(Clear, area);
             let text = vec![
                 Line::from(format!("Problem: {}", problem.name)),
                 Line::from(""),
-                Line::from("  [1] C++ (.cpp)"),
-                Line::from("  [2] Python (.py)"),
-                Line::from("  [3] Java (.java)"),
-                Line::from("  [4] Rust (.rs)"),
-                Line::from(""),
                 Line::from("Press 1-4 to create & open in Zed, or Esc to cancel."),
             ];
-            let popup = Paragraph::new(text).block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .title(" Select Language "),
-            );
+            let popup = Paragraph::new(text)
+                .wrap(Wrap { trim: false })
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .title(" Select Language ")
+                        .title_bottom(
+                            Line::from(Span::styled(
+                                " [1] cpp   [2] py   [3] java   [4] rs ",
+                                Style::default().fg(Color::Cyan),
+                            ))
+                            .centered(),
+                        ),
+                );
             f.render_widget(popup, area);
         }
         ModalState::FileExistsPrompt { existing_path, .. } => {
@@ -1133,54 +1093,94 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
             );
         }
         ModalState::Help => {
-            let area = centered_rect(72, 70, f.area());
+            let area = centered_rect(90, 60, f.area());
             f.render_widget(Clear, area);
-            let help_lines = vec![
+            let outer = Block::default()
+                .borders(Borders::ALL)
+                .title(" zed-cph Key Guide ")
+                .title_bottom(
+                    Line::from(Span::styled(
+                        " made by PRTBWS ",
+                        Style::default().fg(Color::DarkGray),
+                    ))
+                    .right_aligned(),
+                );
+            let inner = outer.inner(area);
+            f.render_widget(outer, area);
+
+            let help_rows = Layout::default()
+                .direction(Direction::Vertical)
+                .constraints([Constraint::Min(5), Constraint::Length(1)])
+                .split(inner);
+
+            let cols = Layout::default()
+                .direction(Direction::Horizontal)
+                .constraints([
+                    Constraint::Percentage(33),
+                    Constraint::Percentage(33),
+                    Constraint::Percentage(34),
+                ])
+                .split(help_rows[0]);
+
+            let col1 = vec![
                 Line::from(Span::styled(
                     "Navigation & Problems",
                     Style::default()
                         .fg(Color::Cyan)
                         .add_modifier(Modifier::BOLD),
                 )),
-                Line::from("  ↑ / ↓ (or j / k) : Select test case"),
-                Line::from("  p                : Switch between saved problems"),
-                Line::from("  o                : Open/create solution file in Zed"),
-                Line::from(""),
+                Line::from("↑/↓, j/k : Select test"),
+                Line::from("p        : Switch problem"),
+                Line::from("o        : Open in Zed"),
+                Line::from(Span::styled(
+                    "q        : Quit",
+                    Style::default()
+                        .fg(Color::Rgb(255, 49, 49))
+                        .add_modifier(Modifier::BOLD),
+                )),
+            ];
+            let col2 = vec![
                 Line::from(Span::styled(
                     "Running Tests",
                     Style::default()
                         .fg(Color::Cyan)
                         .add_modifier(Modifier::BOLD),
                 )),
-                Line::from("  r                : Run selected test case"),
-                Line::from("  a (or R)         : Run all test cases"),
-                Line::from("  s                : Run sample test cases only"),
-                Line::from("  c                : Run custom test cases only"),
-                Line::from("  m                : Toggle Exact vs Whitespace-Insensitive compare"),
-                Line::from(""),
+                Line::from("r     : Run selected"),
+                Line::from("a / R : Run all tests"),
+                Line::from("s     : Run samples only"),
+                Line::from("c     : Run custom only"),
+                Line::from("m     : Toggle compare"),
+            ];
+            let col3 = vec![
                 Line::from(Span::styled(
                     "Custom Test Cases",
                     Style::default()
                         .fg(Color::Cyan)
                         .add_modifier(Modifier::BOLD),
                 )),
-                Line::from("  n                : Add new custom test case"),
-                Line::from("  e                : Edit selected test case"),
-                Line::from("  d                : Delete selected custom test case"),
-                Line::from(""),
-                Line::from("Press Esc, Enter, or ? to close."),
+                Line::from("n : Add custom test"),
+                Line::from("e : Edit selected"),
+                Line::from("d : Delete custom"),
+                Line::from("? : Key guide"),
             ];
-            let popup = Paragraph::new(help_lines).wrap(Wrap { trim: false }).block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .title(" zed-cph Key Guide "),
-            );
-            f.render_widget(popup, area);
+
+            f.render_widget(Paragraph::new(col1).wrap(Wrap { trim: false }), cols[0]);
+            f.render_widget(Paragraph::new(col2).wrap(Wrap { trim: false }), cols[1]);
+            f.render_widget(Paragraph::new(col3).wrap(Wrap { trim: false }), cols[2]);
+
+            let footer = Paragraph::new(Line::from(Span::styled(
+                "Press Esc, Enter, or ? to close.",
+                Style::default().fg(Color::Cyan),
+            )))
+            .alignment(Alignment::Center);
+            f.render_widget(footer, help_rows[1]);
         }
         ModalState::None => {}
     }
 }
 
+/// Returns a context-aware hint telling the user what action makes sense next.
 fn next_step_hint(app: &AppState) -> &'static str {
     if app.running {
         return "Running tests... please wait.";
@@ -1207,6 +1207,7 @@ fn next_step_hint(app: &AppState) -> &'static str {
     "All run tests passed! Press [n] Add Custom Test, [p] Switch Problem, or submit."
 }
 
+/// Computes a centered rectangle of `(percent_x, percent_y)` within `r` for modal popups.
 fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
     let popup_layout = Layout::default()
         .direction(Direction::Vertical)
@@ -1227,6 +1228,7 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
         .split(popup_layout[1])[1]
 }
 
+/// Writes `.zed/tasks.json` in the workspace so Zed can launch CPH commands directly.
 pub fn write_zed_tasks(workspace: &Path) -> Result<PathBuf> {
     let zed_dir = workspace.join(".zed");
     std::fs::create_dir_all(&zed_dir)?;
@@ -1263,6 +1265,7 @@ pub fn write_zed_tasks(workspace: &Path) -> Result<PathBuf> {
     Ok(tasks_path)
 }
 
+/// Result of attempting to add `Alt+C` / `Alt+R` shortcuts to Zed's `keymap.json`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeymapInstallOutcome {
     Created(PathBuf),
@@ -1271,6 +1274,7 @@ pub enum KeymapInstallOutcome {
     SkippedManual(PathBuf),
 }
 
+/// Returns the OS-specific path to Zed's user `keymap.json`.
 pub fn zed_keymap_path() -> Option<PathBuf> {
     if cfg!(windows) {
         dirs::config_dir().map(|d| d.join("Zed").join("keymap.json"))
@@ -1279,6 +1283,7 @@ pub fn zed_keymap_path() -> Option<PathBuf> {
     }
 }
 
+/// Strips `//` line comments from JSONC files while preserving `//` inside string literals.
 fn strip_json_line_comments(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for line in input.lines() {
@@ -1312,6 +1317,7 @@ fn strip_json_line_comments(input: &str) -> String {
     out
 }
 
+/// Adds Zed workspace keybindings (`Alt+C` and `Alt+R`) to `keymap.json` if not already present.
 pub fn install_zed_keymap(keymap_path: &Path) -> Result<KeymapInstallOutcome> {
     let cph_entry = serde_json::json!({
         "context": "Workspace",

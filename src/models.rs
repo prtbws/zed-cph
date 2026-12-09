@@ -4,6 +4,7 @@ use std::str::FromStr;
 
 use crate::error::CphError;
 
+/// Supported programming languages for problem templates and test execution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
@@ -14,6 +15,7 @@ pub enum Language {
 }
 
 impl Language {
+    /// Returns all supported languages in display order.
     pub fn all() -> &'static [Language] {
         &[
             Language::Cpp,
@@ -23,6 +25,7 @@ impl Language {
         ]
     }
 
+    /// Returns the file extension (without dot) for this language.
     pub fn extension(&self) -> &'static str {
         match self {
             Language::Cpp => "cpp",
@@ -32,6 +35,7 @@ impl Language {
         }
     }
 
+    /// Returns the human-readable name for UI menus.
     pub fn display_name(&self) -> &'static str {
         match self {
             Language::Cpp => "C++",
@@ -41,6 +45,7 @@ impl Language {
         }
     }
 
+    /// Infers a language from a file extension (e.g. ".cpp" or "py").
     pub fn from_extension(ext: &str) -> Option<Self> {
         match ext.trim_start_matches('.').to_ascii_lowercase().as_str() {
             "cpp" | "cc" | "cxx" | "c++" => Some(Language::Cpp),
@@ -72,14 +77,18 @@ impl FromStr for Language {
     }
 }
 
+/// Controls how actual program output is compared against expected output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum CompareMode {
+    /// Byte-for-byte match (normalized only for `\r\n`).
     Exact,
+    /// Ignores differences in whitespace tokens and trailing blank lines.
     #[default]
     WhitespaceInsensitive,
 }
 
+/// Distinguishes parsed sample tests from user-added custom tests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TestCaseKind {
@@ -87,6 +96,7 @@ pub enum TestCaseKind {
     Custom,
 }
 
+/// A single test case belonging to a problem.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TestCase {
     pub id: usize,
@@ -96,6 +106,7 @@ pub struct TestCase {
     pub expected_output: Option<String>,
 }
 
+/// Outcome of running a single test case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum TestStatus {
@@ -122,6 +133,7 @@ impl fmt::Display for TestStatus {
     }
 }
 
+/// Captured result and timing for a single test execution.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TestResult {
     pub test_id: usize,
@@ -131,6 +143,7 @@ pub struct TestResult {
     pub elapsed_ms: u64,
 }
 
+/// Full metadata, test cases, and source file link for a competitive programming problem.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Problem {
     pub id: String,

@@ -6,12 +6,15 @@ use tracing::{debug, error, info, warn};
 
 use crate::error::{CphError, Result};
 
+/// Raw JSON payload received from the Competitive Companion browser extension.
 #[derive(Debug, Clone)]
 pub struct IncomingPayload {
     pub port: u16,
     pub body: String,
 }
 
+/// Starts local HTTP listeners on the configured ports to accept Competitive Companion POST requests.
+/// Returns the bound addresses and a channel receiver that yields incoming problem payloads.
 pub async fn start_listeners(
     ports: &[u16],
 ) -> Result<(Vec<SocketAddr>, mpsc::Receiver<IncomingPayload>)> {
@@ -59,6 +62,7 @@ pub async fn start_listeners(
     Ok((bound_addrs, rx))
 }
 
+/// Parses a single HTTP/1.1 request, handles CORS/OPTIONS and POST bodies, and forwards payloads to the app.
 async fn handle_connection(
     stream: TcpStream,
     port: u16,
@@ -79,6 +83,7 @@ async fn handle_connection(
     }
     let method = parts[0];
 
+    // Read HTTP headers to extract Content-Length and 100-Continue expectations.
     let mut content_length: usize = 0;
     let mut expect_continue = false;
     loop {
@@ -114,6 +119,7 @@ async fn handle_connection(
         return Ok(());
     }
 
+    // Guard against unexpectedly large payloads.
     const MAX_BODY_BYTES: usize = 16 * 1024 * 1024;
     if content_length > MAX_BODY_BYTES {
         send_response(&mut write_half, 413, "Payload Too Large").await?;
@@ -137,6 +143,7 @@ async fn handle_connection(
     Ok(())
 }
 
+/// Sends a minimal plain-text HTTP/1.1 response and closes the connection.
 async fn send_response<W: AsyncWriteExt + Unpin>(
     writer: &mut W,
     status: u16,
