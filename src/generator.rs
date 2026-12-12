@@ -10,66 +10,163 @@ use crate::storage;
 pub fn default_template(language: Language) -> &'static str {
     match language {
         Language::Cpp => {
-            r#"// Problem: {{PROBLEM_NAME}}
-// Platform: {{PLATFORM}}
-// URL: {{URL}}
-// Time Limit: {{TIME_LIMIT}} ms | Memory Limit: {{MEMORY_LIMIT}} MB
-
-#include <bits/stdc++.h>
+            
+            r#"#include <bits/stdc++.h>
 using namespace std;
 
-int main() {
+#define ll long long
+#define pb push_back
+
+/*
+* Problem: {{PROBLEM_NAME}}
+* Platform: {{PLATFORM}}
+* URL: {{URL}}
+* Time Limit: {{TIME_LIMIT}} ms | Memory Limit: {{MEMORY_LIMIT}} MB
+*/
+
+void solve() {
+
+    //int n;
+    //cin >> n;
+
+    //vector<int> a(n);
+    //for (int i = 0; i < n; i++) {
+    //    cin >> a[i];
+    //}
+
+}
+
+signed main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
 
+    int t = 1;
+    cin >> t;
+
+    while (t--)
+        solve();
+
     return 0;
 }
+
+
+/*
+* Hey, I am using zed-cph!
+* https://github.com/prtbws/zed-cph
+*/
 "#
         }
         Language::Python => {
+            
             r#"# Problem: {{PROBLEM_NAME}}
 # Platform: {{PLATFORM}}
 # URL: {{URL}}
 # Time Limit: {{TIME_LIMIT}} ms | Memory Limit: {{MEMORY_LIMIT}} MB
 
 import sys
+input = sys.stdin.readline
 
 def solve() -> None:
-    input = sys.stdin.readline
+    # n = int(input())
+    # a = list(map(int, input().split()))
+
 
 if __name__ == "__main__":
-    solve()
+    t = int(input())
+    for _ in range(t):
+        solve()
+
+# Hey, I am using zed-cph!
+# https://github.com/prtbws/zed-cph
 "#
+
         }
         Language::Java => {
-            r#"// Problem: {{PROBLEM_NAME}}
-// Platform: {{PLATFORM}}
-// URL: {{URL}}
-// Time Limit: {{TIME_LIMIT}} ms | Memory Limit: {{MEMORY_LIMIT}} MB
-
-import java.io.*;
+            
+            r#"
 import java.util.*;
+import java.io.*;
 
-public class {{CLASS_NAME}} {
-    public static void main(String[] args) throws Exception {
-        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
+public class Main {
+
+    /*
+        * Problem: {{PROBLEM_NAME}}
+        * Platform: {{PLATFORM}}
+        * URL: {{URL}}
+        * Time Limit: {{TIME_LIMIT}} ms | Memory Limit: {{MEMORY_LIMIT}} MB
+        */
+
+    static void solve(Scanner sc) {
+
+        //int n = sc.nextInt();
+
+        //int[] a = new int[n];
+        //for (int i = 0; i < n; i++) {
+        //    a[i] = sc.nextInt();
+        //}
+
+    }
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        int t = 1;
+        t = sc.nextInt();
+
+        while (t-- > 0) {
+            solve(sc);
+        }
+
+        sc.close();
     }
 }
+
+/*
+* Hey, I am using zed-cph!
+* https://github.com/prtbws/zed-cph
+*/
 "#
+
         }
         Language::Rust => {
-            r#"// Problem: {{PROBLEM_NAME}}
-// Platform: {{PLATFORM}}
-// URL: {{URL}}
-// Time Limit: {{TIME_LIMIT}} ms | Memory Limit: {{MEMORY_LIMIT}} MB
-
+            
+            r#"
 use std::io::{self, Read};
+
+/*
+* Problem: {{PROBLEM_NAME}}
+* Platform: {{PLATFORM}}
+* URL: {{URL}}
+* Time Limit: {{TIME_LIMIT}} ms | Memory Limit: {{MEMORY_LIMIT}} MB
+*/
+
+fn solve() {
+
+    //let n: usize = 0;
+
+    //let mut a: Vec<i64> = Vec::new();
+
+}
 
 fn main() {
     let mut input = String::new();
     io::stdin().read_to_string(&mut input).unwrap();
+
+    let mut iter = input.split_whitespace();
+
+    let t: usize = iter.next().unwrap().parse().unwrap();
+
+    for _ in 0..t {
+        solve();
+    }
 }
+
+/*
+* Hey, I am using zed-cph!
+* https://github.com/prtbws/zed-cph
+*/
 "#
+
         }
     }
 }
