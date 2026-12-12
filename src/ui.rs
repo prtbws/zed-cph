@@ -38,11 +38,6 @@ enum ModalState {
     LanguagePicker {
         problem: Problem,
     },
-    FileExistsPrompt {
-        problem: Problem,
-        language: Language,
-        existing_path: PathBuf,
-    },
     ProblemSwitcher {
         problems: Vec<Problem>,
         selected: usize,
@@ -259,7 +254,7 @@ async fn run_event_loop(
     Ok(())
 }
 
-/// Creates a solution file and opens it in the editor, or opens a prompt if the file already exists.
+/// Creates a solution file and opens it in the editor, or opens the existing file directly without overwriting.
 fn create_or_prompt_existing(
     app: &mut AppState,
     problem: &mut Problem,
@@ -273,11 +268,13 @@ fn create_or_prompt_existing(
             let _ = generator::open_in_editor(&app.config.editor_command, &path);
         }
         Err(CphError::FileExists(existing_path)) => {
-            app.modal = ModalState::FileExistsPrompt {
-                problem: problem.clone(),
-                language: lang,
-                existing_path,
-            };
+            let _ = generator::link_existing_solution_file(&app.workspace, problem, lang);
+            app.reload_problems(Some(&problem.id));
+            let _ = generator::open_in_editor(&app.config.editor_command, &existing_path);
+            app.status_message = format!(
+                "Opened existing {} (kept existing code & tests)",
+                existing_path.display()
+            );
         }
         Err(e) => {
             app.status_message = format!("File generation error: {}", e);
@@ -315,44 +312,6 @@ fn handle_key_event(
                 {
                     create_or_prompt_existing(app, &mut problem, l, false);
                 }
-            }
-            return Ok(false);
-        }
-        ModalState::FileExistsPrompt { .. } => {
-            match key.code {
-                KeyCode::Char('o') | KeyCode::Enter => {
-                    if let ModalState::FileExistsPrompt {
-                        mut problem,
-                        language,
-                        existing_path,
-                    } = std::mem::replace(&mut app.modal, ModalState::None)
-                    {
-                        let _ = generator::link_existing_solution_file(
-                            &app.workspace,
-                            &mut problem,
-                            language,
-                        );
-                        app.reload_problems(Some(&problem.id));
-                        let _ =
-                            generator::open_in_editor(&app.config.editor_command, &existing_path);
-                        app.status_message = format!("Opened existing {}", existing_path.display());
-                    }
-                }
-                KeyCode::Char('r') => {
-                    if let ModalState::FileExistsPrompt {
-                        mut problem,
-                        language,
-                        ..
-                    } = std::mem::replace(&mut app.modal, ModalState::None)
-                    {
-                        create_or_prompt_existing(app, &mut problem, language, true);
-                    }
-                }
-                KeyCode::Char('s') | KeyCode::Esc => {
-                    app.modal = ModalState::None;
-                    app.status_message = "Skipped file creation.".to_string();
-                }
-                _ => {}
             }
             return Ok(false);
         }
@@ -958,23 +917,6 @@ fn draw_ui(f: &mut Frame, app: &AppState) {
                             .centered(),
                         ),
                 );
-            f.render_widget(popup, area);
-        }
-        ModalState::FileExistsPrompt { existing_path, .. } => {
-            let area = centered_rect(60, 30, f.area());
-            f.render_widget(Clear, area);
-            let text = vec![
-                Line::from(format!("File exists: {}", existing_path.display())),
-                Line::from(""),
-                Line::from("  [o] Open existing file"),
-                Line::from("  [r] Replace with template"),
-                Line::from("  [s] Skip"),
-            ];
-            let popup = Paragraph::new(text).block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .title(" File Already Exists "),
-            );
             f.render_widget(popup, area);
         }
         ModalState::ProblemSwitcher { problems, selected } => {

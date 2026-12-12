@@ -381,7 +381,7 @@ fn prompt_language_selection() -> Result<Language> {
     }
 }
 
-/// Generates a solution file and opens it in Zed, or prompts if the file already exists.
+/// Generates a solution file and opens it in Zed, or opens the existing file directly without overwriting.
 fn handle_create_and_open(
     workspace: &std::path::Path,
     problem: &mut Problem,
@@ -397,31 +397,13 @@ fn handle_create_and_open(
             }
         }
         Err(CphError::FileExists(existing_path)) => {
-            println!("File already exists: {}", existing_path.display());
-            print!("Choose action: [o]pen existing, [r]eplace, [s]kip (default: o): ");
-            let _ = io::stdout().flush();
-            let mut ans = String::new();
-            let _ = io::stdin().read_line(&mut ans);
-            match ans.trim().to_ascii_lowercase().as_str() {
-                "r" | "replace" => {
-                    match generator::generate_solution_file(workspace, problem, lang, config, true)
-                    {
-                        Ok(path) => {
-                            println!("Replaced {}", path.display());
-                            let _ = generator::open_in_editor(&config.editor_command, &path);
-                        }
-                        Err(e) => eprintln!("Failed to replace file: {}", e),
-                    }
-                }
-                "s" | "skip" => println!("Skipped."),
-                _ => {
-                    let _ = generator::link_existing_solution_file(workspace, problem, lang);
-                    if let Err(e) =
-                        generator::open_in_editor(&config.editor_command, &existing_path)
-                    {
-                        eprintln!("Note: could not auto-open in Zed: {}", e);
-                    }
-                }
+            println!(
+                "File already exists: {} (keeping existing code & test cases)",
+                existing_path.display()
+            );
+            let _ = generator::link_existing_solution_file(workspace, problem, lang);
+            if let Err(e) = generator::open_in_editor(&config.editor_command, &existing_path) {
+                eprintln!("Note: could not auto-open in Zed: {}", e);
             }
         }
         Err(e) => eprintln!("Failed to generate solution file: {}", e),
