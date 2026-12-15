@@ -10,12 +10,19 @@ use crate::storage;
 pub fn default_template(language: Language) -> &'static str {
     match language {
         Language::Cpp => {
-            
             r#"#include <bits/stdc++.h>
 using namespace std;
 
-#define ll long long
+using ll = long long;
+using vi = vector<int>;
+using vll = vector<ll>;
+
+const int INF = 1e9;
+const ll LINF = 1e18*2;
+const int MOD = 1e9 + 7;
 #define pb push_back
+#define all(x) (x).begin(), (x).end()
+
 
 /*
 * Problem: {{PROBLEM_NAME}}
@@ -57,7 +64,6 @@ signed main() {
 "#
         }
         Language::Python => {
-            
             r#"# Problem: {{PROBLEM_NAME}}
 # Platform: {{PLATFORM}}
 # URL: {{URL}}
@@ -79,10 +85,8 @@ if __name__ == "__main__":
 # Hey, I am using zed-cph!
 # https://github.com/prtbws/zed-cph
 "#
-
         }
         Language::Java => {
-            
             r#"
 import java.util.*;
 import java.io.*;
@@ -126,10 +130,8 @@ public class Main {
 * https://github.com/prtbws/zed-cph
 */
 "#
-
         }
         Language::Rust => {
-            
             r#"
 use std::io::{self, Read};
 
@@ -166,7 +168,6 @@ fn main() {
 * https://github.com/prtbws/zed-cph
 */
 "#
-
         }
     }
 }
