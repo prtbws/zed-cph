@@ -149,7 +149,7 @@ mod tests {
         );
 
         let content = std::fs::read_to_string(&path).unwrap();
-        assert!(content.contains("// Problem: A. Watermelon"));
+        assert!(content.contains("* Problem: A. Watermelon"));
         assert!(content.contains("#include <bits/stdc++.h>"));
 
         let err =
